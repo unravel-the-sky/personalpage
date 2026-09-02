@@ -1,0 +1,20 @@
+---
+import { sanityClient } from 'sanity:client';
+import groq from 'groq';
+import type { SanityDocument } from '@sanity/client';
+
+const ALBUMS_QUERY = groq`
+  *[_type == "album"]{
+    title, 
+    category->{
+      title,
+    }
+  }
+`;
+
+const albums = await sanityClient.fetch<SanityDocument[]>(ALBUMS_QUERY);
+
+console.log('albums here: ', albums);
+---
+
+<main></main>

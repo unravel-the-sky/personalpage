@@ -1,0 +1,22 @@
+---
+import { sanityClient } from 'sanity:client';
+import groq from 'groq';
+import type { SanityDocument } from '@sanity/client';
+
+const ALBUM_QUERY = groq`
+  *[_type == "album" && defined(publishedAt)] | order(publishedAt desc)]{
+    title, 
+    category->{
+      title,
+    }
+  }
+`;
+
+export async function getStaticPaths() {
+  const albums = await sanityClient.fetch<SanityDocument[]>(ALBUM_QUERY);
+
+  return albums;
+}
+---
+
+<main></main>

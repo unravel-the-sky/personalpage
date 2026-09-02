@@ -1,0 +1,32 @@
+---
+import type { SanityDocument } from '@sanity/client';
+import { sanityClient } from 'sanity:client';
+import { createImageUrlBuilder, type SanityImageSource } from '@sanity/image-url';
+import { PortableText } from 'astro-portabletext';
+
+const POST_QUERY = `*[_type == "post" && slug.current == $slug][0]`;
+const post = await sanityClient.fetch<SanityDocument>(POST_QUERY, Astro.params);
+
+export async function getStaticPaths(): Promise<{ params: { slug: string } }> {
+  const SLUGS_QUERY = `*[_type == "post" && defined(slug.current)]{
+    "params": {"slug": slug.current}
+  }`;
+  return await sanityClient.fetch(SLUGS_QUERY);
+}
+
+const { projectId, dataset } = sanityClient.config();
+
+const urlFor = (source: SanityImageSource) =>
+  projectId && dataset ? createImageUrlBuilder({ projectId, dataset }).image(source) : null;
+
+const postImageUrl = post.image ? urlFor(post.image)?.width(550).height(310).url() : null;
+---
+
+<main>
+  <a href="/posts" class="">back to posts</a>
+  {postImageUrl && <img src={postImageUrl} alt={post.title} class="" width="500" height="300" />}
+  <h1>{post.title}</h1>
+  <div>
+    <p>Published: {new Date(post.publishedAt)}</p>
+  </div>
+</main>

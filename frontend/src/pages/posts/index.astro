@@ -1,0 +1,39 @@
+---
+import type { SanityDocument } from '@sanity/client';
+import { sanityClient } from 'sanity:client';
+import Layout from '../layouts/Layout.astro';
+import groq from 'groq';
+
+const POSTS_QUERY = groq`
+*[
+  _type == "post"
+  && defined(slug.current)
+]|order(publishedAt desc)[0...12]{
+  _id, 
+  title, 
+  slug, 
+  publishedAt, 
+  "imageUrl": image.asset->url}
+`;
+
+const posts = await sanityClient.fetch<SanityDocument[]>(POSTS_QUERY);
+---
+
+<main>
+  <div>whoaa sanity stuff here</div>
+
+  <h1>Posts</h1>
+  <ul>
+    {
+      posts.map((post) => (
+        <li class="hover:underline">
+          <a href={`/posts/${post.slug.current}`}>
+            <h2 class="text-xl font-semibold">{post.title}</h2>
+            <img src={post.imageUrl} />
+            <p>{new Date(post.publishedAt).toLocaleDateString()}</p>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</main>
