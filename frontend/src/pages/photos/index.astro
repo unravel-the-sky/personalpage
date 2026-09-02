@@ -1,31 +1,42 @@
 ---
+// ROUTE: /photos
+// A static route (no [brackets] in the filename), so Astro just renders it once.
+
 import { sanityClient } from 'sanity:client';
-import groq from 'groq';
-import type { SanityDocument } from '@sanity/client';
+import Layout from '../../layouts/Layout.astro';
+import { CATEGORIES_QUERY, type Category } from '../../lib/sanity';
 
-const ALBUMS_QUERY = groq`
-  *[_type == "album"]{
-    title, 
-    category->{
-      title,
-    }
-  }
-`;
-
-const albums = await sanityClient.fetch<SanityDocument[]>(ALBUMS_QUERY);
-
-console.log('albums here: ', albums);
+const categories = await sanityClient.fetch<Category[]>(CATEGORIES_QUERY);
 ---
 
-<main>
-  <div>yello</div>
-  <div>
-    {
-      albums.map((album) => (
-        <div>
-          <span>{album.title}</span>
-        </div>
-      ))
-    }
-  </div>
-</main>
+<Layout title="Photos">
+  <main class="wrapper">
+    <h1>Photos</h1>
+    <ul class="categories">
+      {
+        categories.map((category) => (
+          <li>
+            {/* This link is what makes /photos/[category] get visited. */}
+            <a href={`/photos/${category.slug}`}>
+              <h2>{category.title}</h2>
+              {category.description && <p>{category.description}</p>}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </main>
+</Layout>
+
+<style>
+  .wrapper {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 var(--space-3);
+  }
+  .categories {
+    list-style: none;
+    display: grid;
+    gap: var(--space-3);
+  }
+</style>

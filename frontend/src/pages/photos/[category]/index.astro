@@ -1,20 +1,85 @@
 ---
+// ROUTE: /photos/[category]      e.g. /photos/concerts
+// It returns an array like:
+//     [ { params: { category: 'concerts' } }, { params: { category: 'travel' } } ]
+
 import { sanityClient } from 'sanity:client';
-import groq from 'groq';
-import type { SanityDocument } from '@sanity/client';
+import Layout from '../../../layouts/Layout.astro';
+import {
+  ALBUMS_IN_CATEGORY_QUERY,
+  CATEGORY_PATHS_QUERY,
+  urlFor,
+  type AlbumListItem,
+} from '../../../lib/sanity';
 
-const ALBUMS_QUERY = groq`
-  *[_type == "album"]{
-    title, 
-    category->{
-      title,
-    }
-  }
-`;
+export async function getStaticPaths() {
+  // GOTCHA: Astro hoists this function into a separate module scope. Anything
+  // declared with `const` in this frontmatter is NOT visible in here — that is
+  // why the query is imported from ../../../lib/sanity instead of written above.
+  return await sanityClient.fetch(CATEGORY_PATHS_QUERY);
+}
 
-const albums = await sanityClient.fetch<SanityDocument[]>(ALBUMS_QUERY);
+const { category } = Astro.params;
 
-console.log('albums here: ', albums);
+// The 2nd argument to fetch() fills in the `$category` placeholder in the query.
+// Always pass parameters this way rather than string-concatenating them into
+// the query text — same reason you use parameterised SQL.
+const albums = await sanityClient.fetch<AlbumListItem[]>(ALBUMS_IN_CATEGORY_QUERY, { category });
 ---
 
-<main></main>
+<Layout title={category}>
+  <main class="wrapper">
+    <a href="/photos">← all categories</a>
+    <h1>{category}</h1>
+
+    {albums.length === 0 && <p>No albums in this category yet.</p>}
+
+    <ul class="albums">
+      {
+        albums.map((album) => (
+          <li>
+            <a href={`/photos/${category}/${album.slug}`}>
+              {album.coverImage && (
+                <img
+                  src={urlFor(album.coverImage).width(600).height(750).fit('crop').auto('format').url()}
+                  alt={album.title}
+                  width="600"
+                  height="750"
+                  loading="lazy"
+                />
+              )}
+              <h2>{album.title}</h2>
+              <p>
+                {album.date && new Date(album.date).getFullYear()}
+                {' · '}
+                {album.imageCount} photos
+              </p>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </main>
+</Layout>
+
+<style>
+  .wrapper {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 var(--space-3);
+  }
+  h1 {
+    text-transform: capitalize;
+  }
+  .albums {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--space-3);
+  }
+  .albums img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+</style>

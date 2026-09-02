@@ -1,22 +1,104 @@
 ---
-import { sanityClient } from 'sanity:client';
-import groq from 'groq';
-import type { SanityDocument } from '@sanity/client';
+// ROUTE: /photos/[category]/[album]   e.g. /photos/concerts/kings-of-convenience
+//
+// Two [brackets] in the path means getStaticPaths() must return BOTH keys:
+//     { params: { category: 'concerts', album: 'kings-of-convenience' } }
+//
 
-const ALBUM_QUERY = groq`
-  *[_type == "album" && defined(publishedAt)] | order(publishedAt desc)]{
-    title, 
-    category->{
-      title,
-    }
-  }
-`;
+import { sanityClient } from 'sanity:client';
+import Layout from '../../../layouts/Layout.astro';
+import { ALBUM_QUERY, ALBUM_PATHS_QUERY, urlFor, type Album } from '../../../lib/sanity';
 
 export async function getStaticPaths() {
-  const albums = await sanityClient.fetch<SanityDocument[]>(ALBUM_QUERY);
-
-  return albums;
+  return await sanityClient.fetch(ALBUM_PATHS_QUERY);
 }
+
+// `Astro.params` is already `{ category, album }` — exactly the two parameters
+// ALBUM_QUERY needs, so it can be passed through as-is.
+const { category, album: albumSlug } = Astro.params;
+
+const album = await sanityClient.fetch<Album | null>(ALBUM_QUERY, {
+  category,
+  album: albumSlug,
+});
+
+// Because ALBUM_QUERY ends in `[0]`, a miss returns `null` rather than an empty
+// array. Guard for it — TypeScript will nag you otherwise, and it protects
+// against a stale link.
+if (!album) {
+  return Astro.redirect(`/photos/${category}`);
+}
+
+const photos = (album.images ?? []).map((image) => {
+  const { width, height } = image.asset.metadata.dimensions;
+  const crop = image.crop;
+  const displayWidth = Math.round(width * (1 - (crop ? crop.left + crop.right : 0)));
+  const displayHeight = Math.round(height * (1 - (crop ? crop.top + crop.bottom : 0)));
+
+  // these displayWidth and height shows the true aspect ratio, so that i can show the images
+  // properly when user opens an album
+
+  return {
+    key: image._key,
+    full: urlFor(image).width(2000).auto('format').url(), // full wdith for lightbox
+    src: urlFor(image).width(900).auto('format').url(), // cropped width for initial
+    width: displayWidth,
+    height: displayHeight,
+    lqip: image.asset.metadata.lqip,
+    alt: image.alt ?? album.title,
+    caption: image.caption,
+  };
+});
 ---
 
-<main></main>
+<Layout title={album.title}>
+  <main class="wrapper">
+    <a href={`/photos/${category}`}>← {album.category.title}</a>
+    <h1>{album.title}</h1>
+    {album.date && <p class="date">{new Date(album.date).toLocaleDateString()}</p>}
+
+    <section class="grid">
+      {
+        photos.map((photo) => (
+          <figure>
+            <img
+              src={photo.src}
+              alt={photo.alt}
+              loading="lazy"
+              width={photo.width}
+              height={photo.height}
+              style={photo.lqip ? `background-image:url(${photo.lqip})` : undefined}
+            />
+            {photo.caption && <figcaption>{photo.caption}</figcaption>}
+          </figure>
+        ))
+      }
+    </section>
+  </main>
+</Layout>
+
+<style>
+  .wrapper {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 var(--space-3);
+  }
+  .date {
+    color: var(--color-muted);
+  }
+  .grid {
+    columns: 3 280px;
+    column-gap: var(--space-2);
+  }
+  figure {
+    margin: 0 0 var(--space-2);
+    break-inside: avoid; /* don't split a photo across two columns */
+    position: relative;
+  }
+  figure img {
+    width: 100%;
+    height: auto;
+    display: block;
+    background-size: cover; /* scales the lqip placeholder to fill */
+  }
+</style>
