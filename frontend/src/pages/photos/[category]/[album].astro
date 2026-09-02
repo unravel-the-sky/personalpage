@@ -8,6 +8,7 @@
 import { sanityClient } from 'sanity:client';
 import Layout from '../../../layouts/Layout.astro';
 import { ALBUM_QUERY, ALBUM_PATHS_QUERY, urlFor, type Album } from '../../../lib/sanity';
+import Photogrid from '../../../components/Photogrid.astro';
 
 export async function getStaticPaths() {
   return await sanityClient.fetch(ALBUM_PATHS_QUERY);
@@ -57,31 +58,91 @@ const photos = (album.images ?? []).map((image) => {
     <h1>{album.title}</h1>
     {album.date && <p class="date">{new Date(album.date).toLocaleDateString()}</p>}
 
-    <section class="grid">
+    <section class="grid" id="photo-grid">
       {
         photos.map((photo) => (
-          <figure>
-            <img
-              src={photo.src}
-              alt={photo.alt}
-              loading="lazy"
-              width={photo.width}
-              height={photo.height}
-              style={photo.lqip ? `background-image:url(${photo.lqip})` : undefined}
-            />
-            {photo.caption && <figcaption>{photo.caption}</figcaption>}
+          <figure data-full={photo.full} data-caption={photo.caption} data-alt={photo.alt}>
+              <img
+                src={photo.src}
+                alt={photo.alt}
+                loading="lazy"
+                width={photo.width}
+                height={photo.height}
+                style={photo.lqip ? `background-image:url(${photo.lqip})` : undefined}
+              />
+              {photo.caption && <figcaption>{photo.caption}</figcaption>}
           </figure>
         ))
       }
     </section>
+    <dialog id="image-modal">
+      <button type="button" id="modal-close" aria-label="Close">×</button>
+      <img id="modal-image" src="" alt="" />
+    </dialog>
   </main>
 </Layout>
 
-<style>
+<script>
+  const grid = document.getElementById('photo-grid');
+  const dialog = document.getElementById('image-modal') as HTMLDialogElement | null;
+  const modalImage = document.getElementById('modal-image') as HTMLImageElement | null;
+  const closeButton = document.getElementById('modal-close') as HTMLHtmlElement | null;
+
+  if (!grid || !dialog || !modalImage || !closeButton) {
+    throw new Error('Photo gallery modal elements not found');
+  }
+
+  dialog.addEventListener('close', () => {
+    document.body.style.overflow = ''
+  })
+
+  dialog.addEventListener('click', e => { 
+    if (e.target === dialog) 
+      dialog.close(); 
+  })
+
+  closeButton.addEventListener('click', () => dialog.close())
+
+  grid.addEventListener('click', (event) => {
+    const target = event.target;
+    const figure = target instanceof Element ? target.closest('figure') : null;
+    if (!figure) return;
+
+    const fullWidthValue = figure.dataset.full ?? '';
+    modalImage.src = fullWidthValue;
+    modalImage.alt = figure.dataset.alt ?? '';
+
+    dialog.showModal();
+  
+    document.body.style.overflow = 'hidden';
+  });
+</script>
+
+<style>  
   .wrapper {
     max-width: var(--max-width);
     margin: 0 auto;
     padding: 0 var(--space-3);
+  }
+  #image-modal {
+    padding: 2em;
+    margin: auto;
+    border: none;
+    background: transparent;
+    max-width: 100vw;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+  #image-modal img {
+    display: block;
+    max-width: 90vw;
+    max-height: 90vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+  #image-modal::backdrop {
+    background: rgba(0, 0, 0, 0.70);
   }
   .date {
     color: var(--color-muted);
