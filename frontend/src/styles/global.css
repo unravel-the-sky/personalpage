@@ -1,7 +1,6 @@
-/* ------------------------------------------------------------------ *
- * Design tokens (from the handoff)
- * ------------------------------------------------------------------ */
 :root {
+  color-scheme: dark;
+
   --bg: #0b0b0c; /* page background */
   --surface: #131315; /* image placeholders / tiles */
   --text: #e8e5e0; /* primary text */
@@ -10,6 +9,7 @@
   --text-mute: #6e6b66; /* captions, kickers */
   --hairline: rgba(255, 255, 255, 0.06); /* borders: header/footer */
   --hairline-2: rgba(255, 255, 255, 0.08); /* borders: list rows */
+  --hairline-strong: rgba(255, 255, 255, 0.16); /* borders: outlined buttons */
   --ac: #d4a24e; /* accent — links, active nav, kickers */
 
   --font: 'Jost', ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -18,6 +18,23 @@
   --sidebar-w: 248px;
   --gutter: 4vw;
   --ease-out: cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+
+/* Daytime: warm paper instead of warm black. Same hierarchy, mirrored;
+ * the accent is deepened to ochre so small caps stay readable on light. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f6f3ee;
+  --surface: #ebe7df;
+  --text: #1c1b19;
+  --text-dim: #4a4744;
+  --text-faint: #6f6b64;
+  --text-mute: #87837c;
+  --hairline: rgba(0, 0, 0, 0.08);
+  --hairline-2: rgba(0, 0, 0, 0.1);
+  --hairline-strong: rgba(0, 0, 0, 0.2);
+  --ac: #8f6114;
 }
 
 /* Cross-fade between pages, no JS needed (Chromium, Safari 18+). */
@@ -36,7 +53,6 @@
 
 html {
   background: var(--bg);
-  color-scheme: dark;
 }
 
 body {
@@ -186,7 +202,7 @@ button {
 /* Outlined button (Development page) */
 .btn {
   display: inline-block;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--hairline-strong);
   padding: 14px 26px;
   transition:
     border-color 0.3s,
@@ -278,6 +294,23 @@ button {
       animation-timeline: view();
       animation-range: entry 0% entry 30%;
     }
+  }
+}
+
+/*
+ * When the clock flips the theme while the page is open, Base.astro puts
+ * .is-theme-changing on <html> for a second so the palette cross-fades
+ * instead of snapping. Skipped for reduced-motion users.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .is-theme-changing,
+  .is-theme-changing *,
+  .is-theme-changing *::before,
+  .is-theme-changing *::after {
+    transition:
+      background-color 0.8s ease,
+      color 0.8s ease,
+      border-color 0.8s ease !important;
   }
 }
 

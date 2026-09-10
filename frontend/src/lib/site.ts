@@ -76,7 +76,7 @@ function buildNav({ categories, albums }: NavData): NavItem[] {
   return [...entries.map((e) => e.item), ...STATIC_NAV];
 }
 
-async function load(): Promise<SiteData> {
+async function loadSiteData(): Promise<SiteData> {
   const [settings, navData] = await Promise.all([
     sanityClient.fetch<SiteSettings | null>(SETTINGS_QUERY),
     sanityClient.fetch<NavData>(NAV_QUERY),
@@ -105,7 +105,7 @@ let cached: Promise<SiteData> | undefined;
  * without restarting the server.
  */
 export function getSiteData(): Promise<SiteData> {
-  if (!import.meta.env.PROD) return load();
-  cached ??= load();
+  if (!import.meta.env.PROD) return loadSiteData();
+  cached ??= loadSiteData();
   return cached;
 }

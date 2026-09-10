@@ -33,6 +33,36 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <script is:inline>
+      // Day/night theme: light from 07:00 to 19:00 local time, dark otherwise.
+      // Runs synchronously in <head> (is:inline) so the page never paints in
+      // the wrong palette, then re-checks every minute so a tab left open
+      // follows the clock. Palettes live in styles/global.css.
+      (() => {
+        const LIGHT_FROM = 7;
+        const LIGHT_UNTIL = 19;
+        const BG = { light: '#f6f3ee', dark: '#0b0b0c' }; // keep in sync with --bg
+        const root = document.documentElement;
+
+        const apply = () => {
+          const hour = new Date().getHours();
+          const next = hour >= LIGHT_FROM && hour < LIGHT_UNTIL ? 'light' : 'dark';
+          if (root.dataset.theme === next) return;
+          // Cross-fade only when flipping while the page is open, not on load.
+          if (root.dataset.theme) {
+            root.classList.add('is-theme-changing');
+            setTimeout(() => root.classList.remove('is-theme-changing'), 1000);
+          }
+          root.dataset.theme = next;
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BG[next]);
+        };
+
+        apply();
+        setInterval(apply, 60_000);
+        document.addEventListener('visibilitychange', () => document.hidden || apply());
+      })();
+    </script>
     <title>{fullTitle}</title>
     {metaDescription && <meta name="description" content={metaDescription} />}
     {canonical && <link rel="canonical" href={canonical} />}

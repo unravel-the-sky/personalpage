@@ -179,7 +179,10 @@ const isActive = (href: string) => currentPath === href || currentPath.startsWit
       padding: 16px var(--gutter);
       border-right: 0;
       border-bottom: 1px solid var(--hairline);
-      background: linear-gradient(rgba(11, 11, 12, 0.94), rgba(11, 11, 12, 0.88));
+      background: linear-gradient(
+        color-mix(in srgb, var(--bg) 94%, transparent),
+        color-mix(in srgb, var(--bg) 88%, transparent)
+      );
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       overflow: visible;
