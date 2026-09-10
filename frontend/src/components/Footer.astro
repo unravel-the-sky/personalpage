@@ -1,0 +1,35 @@
+---
+import type { SiteIdentity } from '../lib/site';
+
+type Props = { site: SiteIdentity };
+
+const { site } = Astro.props;
+const year = new Date().getFullYear();
+// "Oslo, Norway" -> "Oslo"
+const city = site.location?.split(',')[0]?.trim();
+const domain = Astro.site?.host;
+---
+
+<footer class="footer">
+  <span>
+    © {year}
+    {site.title}{city && ` — ${city}`}
+  </span>
+  {domain && <span>{domain}</span>}
+</footer>
+
+<style>
+  .footer {
+    margin-top: 130px;
+    padding: 28px var(--gutter) 34px;
+    display: flex;
+    justify-content: space-between;
+    gap: 14px 28px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--hairline);
+    font-size: 9.5px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--text-mute);
+  }
+</style>

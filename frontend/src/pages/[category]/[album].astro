@@ -1,0 +1,29 @@
+---
+// ROUTE: /[category]/[album]   e.g. /concerts/kings-of-convenience
+import { sanityClient } from 'sanity:client';
+import Base from '../../layouts/Base.astro';
+import AlbumView from '../../components/AlbumView.astro';
+import { ALBUM_PATHS_QUERY, ALBUM_QUERY, type Album } from '../../lib/sanity';
+
+export async function getStaticPaths() {
+  return await sanityClient.fetch(ALBUM_PATHS_QUERY);
+}
+
+// `Astro.params` is already `{ category, album }` — the two parameters
+// ALBUM_QUERY needs.
+const { category, album: albumSlug } = Astro.params;
+
+const album = await sanityClient.fetch<Album | null>(ALBUM_QUERY, {
+  category,
+  album: albumSlug,
+});
+
+// ALBUM_QUERY ends in `[0]`, so a miss is `null`. Send stale links up a level.
+if (!album) {
+  return Astro.redirect(`/${category}`);
+}
+---
+
+<Base title={album.title}>
+  <AlbumView album={album} backHref={`/${category}`} backLabel={album.category?.title ?? 'Back'} />
+</Base>

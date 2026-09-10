@@ -1,39 +1,74 @@
-// A small shared module for everything Sanity-related that more than one page needs.
+// Everything Sanity-related that more than one page needs: the image URL
+// builder, the hand-written types and the GROQ queries.
 //
-// WHY THIS FILE EXISTS (two reasons):
-//
-// 1. `urlFor()` — Sanity does not store image URLs, it stores *references*
-//    (e.g. "image-1f5437...-1477x984-jpg"). You turn that reference into a real
-//    URL with @sanity/image-url, and you get to ask for a size/format on the fly.
-//
-// 2. Queries used inside `getStaticPaths()` MUST NOT live in a page's frontmatter.
-//    Astro hoists `getStaticPaths()` into its own module scope, so a `const` you
-//    declared above it in the same .astro file is NOT visible inside it. Importing
-//    from a plain .ts file like this one always works.
+// Queries used inside `getStaticPaths()` MUST live here (or inside the
+// function) — Astro hoists `getStaticPaths()` into its own module scope, so a
+// `const` declared in a page's frontmatter is not visible in there.
 
 import { sanityClient } from 'sanity:client';
-import { createImageUrlBuilder, type SanityImageSource } from '@sanity/image-url';
+import {
+  createImageUrlBuilder,
+  type ImageUrlBuilder,
+  type SanityImageSource,
+} from '@sanity/image-url';
 import groq from 'groq';
+import type { PortableTextBlock } from '@portabletext/types';
 
-// The builder reads projectId/dataset straight off the client, so there is
-// nothing to configure twice.
+/* ------------------------------------------------------------------ *
+ * Images
+ * ------------------------------------------------------------------ */
+
 const builder = createImageUrlBuilder(sanityClient);
 
-/**
- * Usage: urlFor(album.coverImage).width(800).height(1000).fit('crop').url()
- *
- * `.fit('crop')` combined with `options: { hotspot: true }` on the schema field
- * means Sanity crops around the hotspot the editor picked in the Studio, instead
- * of blindly cropping the centre.
- */
+/** Usage: urlFor(image).width(800).height(1000).fit('crop').url() */
 export const urlFor = (source: SanityImageSource) => builder.image(source);
+
+type ResponsiveOptions = {
+  /** Candidate widths for the srcset, ascending. */
+  widths: number[];
+  /**
+   * Force a width/height ratio (e.g. 4 / 5). Sanity crops around the hotspot
+   * the editor picked in the Studio. Leave out to keep the natural ratio.
+   */
+  ratio?: number;
+  quality?: number;
+};
+
+/**
+ * Builds a `src` + `srcset` pair for a Sanity image. `auto('format')` lets
+ * Sanity's CDN serve AVIF/WebP to browsers that support them.
+ */
+export function responsiveImage(source: SanityImageSource, options: ResponsiveOptions) {
+  const { widths, ratio, quality } = options;
+  const build = (w: number): ImageUrlBuilder => {
+    let b = urlFor(source).width(w).auto('format');
+    if (ratio) b = b.height(Math.round(w / ratio)).fit('crop');
+    if (quality) b = b.quality(quality);
+    return b;
+  };
+  const largest = widths[widths.length - 1];
+  return {
+    src: build(largest).url(),
+    srcset: widths.map((w) => `${build(w).url()} ${w}w`).join(', '),
+  };
+}
+
+/**
+ * Width / height of an image *as displayed*, i.e. after the crop the editor
+ * set in the Studio. Used for `aspect-ratio` so masonry never jumps while
+ * images load.
+ */
+export function displaySize(image: SanityImageWithMeta) {
+  const { width, height } = image.asset.metadata.dimensions;
+  const crop = image.crop;
+  return {
+    width: Math.round(width * (1 - (crop ? crop.left + crop.right : 0))),
+    height: Math.round(height * (1 - (crop ? crop.top + crop.bottom : 0))),
+  };
+}
 
 /* ------------------------------------------------------------------ *
  * Types
- *
- * Hand-written for now so you can see the shape. Later you can generate
- * these automatically from your schema + queries with Sanity TypeGen
- * (`npx sanity typegen generate`) — that is the grown-up version of this.
  * ------------------------------------------------------------------ */
 
 export type SanityImage = {
@@ -41,38 +76,67 @@ export type SanityImage = {
   asset: { _ref: string };
   alt?: string;
   caption?: string;
-  // present when the editor set a hotspot/crop in the Studio
   hotspot?: { x: number; y: number; width: number; height: number };
   crop?: { top: number; bottom: number; left: number; right: number };
 };
 
 /**
- * The same thing, but with the asset reference RESOLVED (`asset->`) so we get
- * the image's real pixel dimensions. Sanity computes this metadata at upload
- * time and stores it on the asset document — you never have to measure
- * anything yourself, you just have to ask for it in the projection.
- *
- * `urlFor()` still works on this shape: the builder accepts either an
- * unresolved `asset._ref` or a resolved `asset._id`.
+ * Same thing with the asset reference resolved (`asset->`) so we get the
+ * pixel dimensions and the LQIP (a ~1kb base64 blur Sanity generated on upload).
+ * `urlFor()` accepts either shape.
  */
 export type SanityImageWithMeta = Omit<SanityImage, 'asset'> & {
   asset: {
     _id: string;
     metadata: {
-      // lqip = "Low Quality Image Placeholder": a tiny base64 blur of the photo,
-      // ~1kb, that Sanity generated on upload. Handy as a background while the
-      // real file downloads.
       lqip?: string;
       dimensions: { width: number; height: number; aspectRatio: number };
     };
   };
 };
 
-export type Category = {
+export type NavData = {
+  categories: {
+    _id: string;
+    title: string;
+    slug: string;
+    order?: number;
+    count: number;
+    coverImage?: SanityImage;
+  }[];
+  albums: { _id: string; title: string; slug: string; order?: number; count: number }[];
+};
+
+export type FeaturedItem = {
   _id: string;
+  _type: 'category' | 'album';
   title: string;
   slug: string;
-  description?: string;
+  coverImage?: SanityImage;
+  /** albums in the category, or photos in the album */
+  count: number;
+  /** only for albums: the category slug, if it has one */
+  category?: string;
+};
+
+export type SiteSettings = {
+  title?: string;
+  tagline?: string;
+  location?: string;
+  /** One of these is picked at random on every visit to the front page. */
+  heroImages?: SanityImageWithMeta[];
+  statement?: string;
+  featured?: FeaturedItem[];
+  aboutHeading?: string;
+  aboutBody?: PortableTextBlock[];
+  portrait?: SanityImageWithMeta;
+  devHeading?: string;
+  devIntro?: string;
+  email?: string;
+  phone?: string;
+  github?: string;
+  instagram?: string;
+  linkedin?: string;
 };
 
 export type AlbumListItem = {
@@ -80,8 +144,18 @@ export type AlbumListItem = {
   title: string;
   slug: string;
   date?: string;
-  coverImage?: SanityImage;
+  yearLabel?: string;
   imageCount: number;
+  coverImage?: SanityImageWithMeta;
+};
+
+export type CategoryWithAlbums = {
+  _id: string;
+  title: string;
+  slug: string;
+  kicker?: string;
+  description?: string;
+  albums: AlbumListItem[];
 };
 
 export type Album = {
@@ -89,56 +163,154 @@ export type Album = {
   title: string;
   slug: string;
   date?: string;
+  yearLabel?: string;
   images: SanityImageWithMeta[];
-  category: { title: string; slug: string };
+  category?: { title: string; slug: string };
 };
+
+export type DevProject = {
+  _id: string;
+  name: string;
+  description?: string;
+  stack?: string;
+  url?: string;
+};
+
+/** "2019 — 2024" if the editor set a label, otherwise the year of the date. */
+export function albumYear(album: { date?: string; yearLabel?: string }) {
+  if (album.yearLabel) return album.yearLabel;
+  if (album.date) return String(new Date(album.date).getFullYear());
+  return undefined;
+}
 
 /* ------------------------------------------------------------------ *
  * Queries
+ *
+ * GROQ cheat-sheet:
+ *   *[ ... ]        filter every document in the dataset
+ *   { a, b }        projection: pick only these fields
+ *   "x": expr       rename / compute a field
+ *   field->         follow a reference and inline the referenced document
+ *   $foo            parameter passed as the 2nd arg to client.fetch()
+ *   ^               the enclosing document, inside a nested filter
+ *   [0]             first result (turns the array into a single object)
  * ------------------------------------------------------------------ */
 
-// GROQ cheat-sheet for what you'll see below:
-//   *[ ... ]        -> filter every document in the dataset
-//   { a, b }        -> "projection": pick only these fields (keeps payloads small)
-//   "x": expr       -> rename/compute a field
-//   field->         -> FOLLOW a reference and inline the referenced document
-//   $foo            -> a parameter you pass as the 2nd arg to client.fetch()
-//   | order(...)    -> sort
-//   [0]             -> take the first result (turns an array into a single object)
-//   count(...)      -> length of an array
-//
-// NOTE the `"slug": slug.current` trick: in Sanity a slug is an object
-// `{_type: 'slug', current: 'korn'}`. Flattening it in the query means your
-// templates can just write `album.slug` instead of `album.slug.current`.
+// Reused fragments. Plain strings so they can be interpolated into the
+// template literals below.
 
-/** Every category that actually has at least one album. Used by /photos. */
-export const CATEGORIES_QUERY = groq`
-  *[_type == "category" && count(*[_type == "album" && references(^._id)]) > 0]
-    | order(title asc) {
-      _id,
-      title,
-      "slug": slug.current,
-      description
-    }
+// A category's own cover, or failing that the cover of its newest album.
+const CATEGORY_COVER = /* groq */ `
+  coalesce(
+    coverImage,
+    *[_type == "album" && references(^._id) && defined(coverImage)] | order(date desc)[0].coverImage
+  )
+`;
+
+const IMAGE_META = /* groq */ `
+  _key,
+  alt,
+  caption,
+  crop,
+  hotspot,
+  asset->{
+    _id,
+    metadata { lqip, dimensions { width, height, aspectRatio } }
+  }
 `;
 
 /**
- * All albums belonging to one category, newest first.
- * `category->slug.current` means: follow the reference, then read its slug.
+ * The singleton settings document. `_id` is fixed by the Studio structure,
+ * so we can look it up directly instead of filtering on `_type`.
  */
-export const ALBUMS_IN_CATEGORY_QUERY = groq`
-  *[_type == "album" && category->slug.current == $category]
-    | order(date desc) {
+export const SETTINGS_QUERY = groq`
+  *[_id == "siteSettings"][0] {
+    title,
+    tagline,
+    location,
+    heroImages[] { ${IMAGE_META} },
+    statement,
+    featured[]-> {
+      _id,
+      _type,
+      title,
+      "slug": slug.current,
+      _type == "category" => {
+        "coverImage": ${CATEGORY_COVER},
+        "count": count(*[_type == "album" && references(^._id)])
+      },
+      _type == "album" => {
+        "coverImage": coalesce(coverImage, images[0]),
+        "count": count(images),
+        "category": category->slug.current
+      }
+    },
+    aboutHeading,
+    aboutBody,
+    portrait { ${IMAGE_META} },
+    devHeading,
+    devIntro,
+    email,
+    phone,
+    github,
+    instagram,
+    linkedin
+  }
+`;
+
+/**
+ * Everything the sidebar needs: categories that have at least one album,
+ * plus standalone albums (no category) that get their own nav entry.
+ * They share one `order` number space and are merged in lib/site.ts.
+ */
+export const NAV_QUERY = groq`{
+  "categories": *[
+    _type == "category"
+    && defined(slug.current)
+    && count(*[_type == "album" && references(^._id)]) > 0
+  ] | order(order asc, title asc) {
+    _id,
+    title,
+    "slug": slug.current,
+    order,
+    "count": count(*[_type == "album" && references(^._id)]),
+    "coverImage": ${CATEGORY_COVER}
+  },
+  "albums": *[
+    _type == "album"
+    && !defined(category)
+    && defined(slug.current)
+  ] | order(order asc, title asc) {
+    _id,
+    title,
+    "slug": slug.current,
+    order,
+    "count": count(images)
+  }
+}`;
+
+/** One category with its albums, newest first. Used by /[category]. */
+export const CATEGORY_QUERY = groq`
+  *[_type == "category" && slug.current == $slug][0] {
+    _id,
+    title,
+    "slug": slug.current,
+    kicker,
+    description,
+    "albums": *[_type == "album" && references(^._id)] | order(date desc, title asc) {
       _id,
       title,
       "slug": slug.current,
       date,
-      coverImage,
-      "imageCount": count(images)
+      yearLabel,
+      "imageCount": count(images),
+      // Fall back to the first picture when no cover was chosen.
+      "coverImage": coalesce(coverImage, images[0]) { ${IMAGE_META} }
     }
+  }
 `;
 
-/** One single album, identified by BOTH slugs so the URL has to match fully. */
+/** One album inside a category, identified by BOTH slugs. */
 export const ALBUM_QUERY = groq`
   *[_type == "album"
     && slug.current == $album
@@ -148,36 +320,27 @@ export const ALBUM_QUERY = groq`
     title,
     "slug": slug.current,
     date,
-    // Until now we asked for 'images' wholesale, which returns only the raw
-    // reference: {_type:'image', asset:{_ref:'image-<hash>-2400x1600-jpg'}}.
-    // 'images[]{...}' projects INSIDE each array item, and 'asset->' follows the
-    // reference to the sanity.imageAsset document, where the upload-time
-    // metadata lives. That is where the real width/height come from.
-    // (GROQ supports // comments. Note: no backticks in here — this whole query
-    // is a JS template literal, so a backtick would end the string early.)
-    images[]{
-      _key,
-      alt,
-      caption,
-      crop,
-      hotspot,
-      asset->{
-        _id,
-        metadata {
-          lqip,
-          dimensions { width, height, aspectRatio }
-        }
-      }
-    },
+    yearLabel,
+    images[] { ${IMAGE_META} },
     category->{ title, "slug": slug.current }
+  }
+`;
+
+/** A standalone album (no category), living at /[slug]. */
+export const STANDALONE_ALBUM_QUERY = groq`
+  *[_type == "album" && !defined(category) && slug.current == $slug][0] {
+    _id,
+    title,
+    "slug": slug.current,
+    date,
+    yearLabel,
+    images[] { ${IMAGE_META} }
   }
 `;
 
 /**
  * Used by getStaticPaths in [category]/[album].astro.
  * Returns exactly the shape Astro wants: an array of { params: {...} }.
- * `defined(...)` guards against half-finished documents that would otherwise
- * produce a route like /photos/undefined/undefined.
  */
 export const ALBUM_PATHS_QUERY = groq`
   *[_type == "album" && defined(slug.current) && defined(category->slug.current)] {
@@ -188,9 +351,21 @@ export const ALBUM_PATHS_QUERY = groq`
   }
 `;
 
-/** Same idea, for [category]/index.astro. */
-export const CATEGORY_PATHS_QUERY = groq`
-  *[_type == "category" && defined(slug.current)] {
-    "params": { "category": slug.current }
+/**
+ * Used by getStaticPaths in [slug].astro, which serves both categories
+ * (/concerts) and standalone albums (/freedom-is-a-landscape).
+ */
+export const SLUG_PATHS_QUERY = groq`{
+  "categories": *[_type == "category" && defined(slug.current)] { "slug": slug.current },
+  "albums": *[_type == "album" && !defined(category) && defined(slug.current)] { "slug": slug.current }
+}`;
+
+export const DEV_PROJECTS_QUERY = groq`
+  *[_type == "devProject"] | order(order asc, name asc) {
+    _id,
+    name,
+    description,
+    stack,
+    url
   }
 `;

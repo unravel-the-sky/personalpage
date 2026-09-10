@@ -1,0 +1,128 @@
+---
+// ROUTE: /development
+import { sanityClient } from 'sanity:client';
+import Base from '../layouts/Base.astro';
+import { getSiteData, DEFAULTS } from '../lib/site';
+import { DEV_PROJECTS_QUERY, type DevProject } from '../lib/sanity';
+
+const { settings, site } = await getSiteData();
+const projects = await sanityClient.fetch<DevProject[]>(DEV_PROJECTS_QUERY);
+
+const heading = settings?.devHeading || DEFAULTS.devHeading;
+---
+
+<Base title="Development" description={settings?.devIntro}>
+  <section class="section section--dev">
+    <div class="kicker">Development</div>
+    <h1 class="page-title page-title--compact dev__title">{heading}</h1>
+    {settings?.devIntro && <p class="prose dev__intro">{settings.devIntro}</p>}
+
+    <div class="dev__rows">
+      {
+        projects.map((project) => (
+          <div class="dev__row reveal">
+            <span class="dev__name">
+              {project.url ? (
+                <a href={project.url} target="_blank" rel="noopener">
+                  {project.name}
+                </a>
+              ) : (
+                project.name
+              )}
+            </span>
+            <span class="dev__desc">{project.description}</span>
+            <span class="dev__stack">{project.stack}</span>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="dev__actions micro">
+      {
+        site.github && (
+          <a class="btn" href={site.github} target="_blank" rel="noopener">
+            GitHub ↗
+          </a>
+        )
+      }
+      {
+        site.email && (
+          <a class="btn" href={`mailto:${site.email}`}>
+            Start a project
+          </a>
+        )
+      }
+    </div>
+  </section>
+</Base>
+
+<style>
+  .dev__title {
+    margin: 10px 0 24px;
+  }
+
+  .dev__intro {
+    max-width: 640px;
+    margin-bottom: 56px;
+  }
+
+  .dev__rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dev__row {
+    display: grid;
+    grid-template-columns: minmax(140px, 200px) 1fr auto;
+    gap: 20px;
+    align-items: baseline;
+    padding: 26px 0;
+    border-top: 1px solid var(--hairline-2);
+  }
+
+  .dev__name {
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    color: var(--text);
+  }
+
+  .dev__name a {
+    color: var(--text);
+  }
+
+  .dev__name a:hover {
+    color: var(--ac);
+  }
+
+  .dev__desc {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-faint);
+  }
+
+  .dev__stack {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-align: right;
+    color: var(--text-mute);
+  }
+
+  .dev__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px;
+    margin-top: 48px;
+  }
+
+  @media (max-width: 640px) {
+    .dev__row {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .dev__stack {
+      text-align: left;
+    }
+  }
+</style>

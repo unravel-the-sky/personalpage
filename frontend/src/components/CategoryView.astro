@@ -1,0 +1,41 @@
+---
+import AlbumCard from './AlbumCard.astro';
+import { albumYear, type CategoryWithAlbums } from '../lib/sanity';
+
+type Props = { category: CategoryWithAlbums };
+
+const { category } = Astro.props;
+const albums = category.albums ?? [];
+---
+
+<section class="section">
+  {category.kicker && <div class="kicker">{category.kicker}</div>}
+  <h1 class="page-title category__title">{category.title}</h1>
+
+  {
+    albums.length > 0 ? (
+      <div class="masonry">
+        {albums.map((album, index) => {
+          const year = albumYear(album);
+          return (
+            <AlbumCard
+              href={`/${category.slug}/${album.slug}`}
+              title={album.title}
+              sub={[`${album.imageCount} photos`, year].filter(Boolean).join(' — ')}
+              image={album.coverImage}
+              eager={index < 3}
+            />
+          );
+        })}
+      </div>
+    ) : (
+      <p class="prose">No albums here yet.</p>
+    )
+  }
+</section>
+
+<style>
+  .category__title {
+    margin: 10px 0 48px;
+  }
+</style>

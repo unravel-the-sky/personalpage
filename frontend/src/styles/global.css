@@ -1,37 +1,311 @@
+/* ------------------------------------------------------------------ *
+ * Design tokens (from the handoff)
+ * ------------------------------------------------------------------ */
 :root {
-  --color-bg: #0e0e0e;
-  --color-text: #f0ece4;
-  --color-muted: #8a8378;
-  --color-accent: #c9a96e;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: 'Georgia', serif;
-  --space-1: 0.5rem;
-  --space-2: 1rem;
-  --space-3: 2rem;
-  --space-4: 4rem;
-  --max-width: 1400px;
+  --bg: #0b0b0c; /* page background */
+  --surface: #131315; /* image placeholders / tiles */
+  --text: #e8e5e0; /* primary text */
+  --text-dim: #b9b5ae; /* body copy */
+  --text-faint: #8b8781; /* inactive nav */
+  --text-mute: #6e6b66; /* captions, kickers */
+  --hairline: rgba(255, 255, 255, 0.06); /* borders: header/footer */
+  --hairline-2: rgba(255, 255, 255, 0.08); /* borders: list rows */
+  --ac: #d4a24e; /* accent — links, active nav, kickers */
+
+  --font: 'Jost', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font);
+
+  --sidebar-w: 248px;
+  --gutter: 4vw;
+  --ease-out: cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 
-* {
+/* Cross-fade between pages, no JS needed (Chromium, Safari 18+). */
+@view-transition {
+  navigation: auto;
+}
+
+/* ------------------------------------------------------------------ *
+ * Base
+ * ------------------------------------------------------------------ */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+}
+
+html {
+  background: var(--bg);
+  color-scheme: dark;
 }
 
 body {
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-family: var(--font-sans);
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-weight: 400;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow: auto;
+}
+
+h1,
+h2,
+h3,
+p,
+figure {
+  margin: 0;
 }
 
 a {
-  color: inherit;
+  color: var(--text-dim);
   text-decoration: none;
+  transition: color 0.3s;
 }
+
+a:hover {
+  color: var(--ac);
+}
+
+::selection {
+  background: var(--ac);
+  color: var(--bg);
+}
+
 img {
   max-width: 100%;
   display: block;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ *
+ * Page shell (sidebar layout)
+ * ------------------------------------------------------------------ */
+.shell {
+  min-height: 100vh;
+  padding-left: var(--sidebar-w);
+  display: flex;
+  flex-direction: column;
+}
+
+.page {
+  flex: 1;
+  animation: pageFade 0.6s ease both;
+}
+
+/* Section containers. Padding matches the left-nav mockup. */
+.section {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 80px var(--gutter) 0;
+}
+
+.section--narrow {
+  max-width: 1200px;
+  padding-top: 90px;
+}
+
+.section--dev {
+  max-width: 1100px;
+  padding-top: 90px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Type scale
+ * ------------------------------------------------------------------ */
+.kicker {
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--ac);
+}
+
+.micro {
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.label {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+}
+
+.page-title {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(34px, 4.6vw, 60px);
+  letter-spacing: 0.05em;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.page-title--compact {
+  font-size: clamp(32px, 4vw, 52px);
+  letter-spacing: 0.04em;
+}
+
+.prose {
+  font-size: 16px;
+  line-height: 1.85;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+.prose p + p {
+  margin-top: 20px;
+}
+
+.prose a {
+  color: var(--ac);
+  border-bottom: 1px solid var(--ac);
+}
+
+.prose a:hover {
+  color: var(--text);
+}
+
+.back {
+  color: var(--text-faint);
+}
+
+.back:hover {
+  color: var(--ac);
+}
+
+/* Outlined button (Development page) */
+.btn {
+  display: inline-block;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 14px 26px;
+  transition:
+    border-color 0.3s,
+    color 0.3s;
+}
+
+.btn:hover {
+  border-color: var(--ac);
+}
+
+/* ------------------------------------------------------------------ *
+ * Masonry — plain CSS columns, no library
+ * ------------------------------------------------------------------ */
+.masonry {
+  columns: 3 320px;
+  column-gap: 30px;
+}
+
+.masonry > * {
+  break-inside: avoid;
+  margin: 0 0 46px;
+}
+
+.masonry--photos {
+  columns: 3 300px;
+  column-gap: 24px;
+}
+
+.masonry--photos > * {
+  margin: 0 0 24px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Effects
+ * ------------------------------------------------------------------ */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pageFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drift {
+  from {
+    scale: 1.05;
+  }
+  to {
+    scale: 1.13;
+  }
+}
+
+/* Hover zoom: put .zoom on an overflow:hidden wrapper around the <img>. */
+.zoom {
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.zoom img {
+  transition: transform 0.9s var(--ease-out);
+}
+
+.zoom:hover img {
+  transform: scale(1.05);
+}
+
+/*
+ * Scroll reveal, pure CSS. Browsers without scroll-driven animations simply
+ * show the element; users who prefer reduced motion never see it move.
+ * NOTE: `animation-timeline` must come AFTER the `animation` shorthand, which
+ * would otherwise reset it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: fadeUp 0.9s ease both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Mobile: the sidebar becomes a top bar (see Sidebar.astro)
+ * ------------------------------------------------------------------ */
+@media (max-width: 900px) {
+  :root {
+    --gutter: 5vw;
+  }
+
+  .shell {
+    padding-left: 0;
+  }
+
+  .section,
+  .section--narrow,
+  .section--dev {
+    padding-top: 48px;
+  }
 }

@@ -1,11 +1,278 @@
 ---
-import Layout from '../layouts/Layout.astro';
+// ROUTE: /   — hero, statement, selected albums
+import Base from '../layouts/Base.astro';
+import AlbumCard from '../components/AlbumCard.astro';
+import { getSiteData } from '../lib/site';
+import { responsiveImage, type FeaturedItem } from '../lib/sanity';
+
+const { settings, nav } = await getSiteData();
+
+// Every hero candidate is cropped to the same 16:9 box, so whichever one the
+// browser picks the layout below it never moves.
+const heroes = (settings?.heroImages ?? []).map((image) => ({
+  ...responsiveImage(image, { widths: [800, 1200, 1600, 2400], ratio: 16 / 9 }),
+  alt: image.alt ?? '',
+  caption: image.caption ?? '',
+  lqip: image.asset.metadata.lqip ?? '',
+}));
+const heroSizes = '(min-width: 1200px) 1060px, 92vw';
+
+// The editor picks what to feature in Site settings. Until then, show the
+// first three navigation entries so the page is never empty.
+type Card = { href: string; title: string; sub: string; image?: FeaturedItem['coverImage'] };
+
+const toCard = (item: FeaturedItem): Card => {
+  const isAlbum = item._type === 'album';
+  const href = isAlbum && item.category ? `/${item.category}/${item.slug}` : `/${item.slug}`;
+  const noun = isAlbum ? 'photograph' : 'album';
+  return {
+    href,
+    title: item.title,
+    sub: `${item.count} ${noun}${item.count === 1 ? '' : 's'}`,
+    image: item.coverImage,
+  };
+};
+
+const featured: Card[] = settings?.featured?.length
+  ? settings.featured.map(toCard)
+  : nav
+      .filter((item) => item.kind !== 'page')
+      .slice(0, 3)
+      .map((item) => {
+        const noun = item.kind === 'album' ? 'photograph' : 'album';
+        return {
+          href: item.href,
+          title: item.title,
+          sub: item.count ? `${item.count} ${noun}${item.count === 1 ? '' : 's'}` : '',
+          image: item.coverImage,
+        };
+      });
 ---
 
-<Layout>
-  <div>Yello</div>
-  <div>
-    Sanity stuff here whoaaa
-    <p></p>
-  </div>
-</Layout>
+<Base>
+  {
+    heroes.length > 0 && (
+      <section class="hero" data-hero>
+        <div class="hero__frame">
+          {/* `src` is filled in by the inline script below, so only the chosen image is downloaded. */}
+          <img
+            data-hero-image
+            hidden
+            sizes={heroSizes}
+            alt={heroes[0].alt}
+            width="2400"
+            height="1350"
+            fetchpriority="high"
+            decoding="async"
+          />
+          <noscript>
+            <img
+              src={heroes[0].src}
+              srcset={heroes[0].srcset}
+              sizes={heroSizes}
+              alt={heroes[0].alt}
+              width="2400"
+              height="1350"
+            />
+          </noscript>
+        </div>
+        <div class="hero__caption">
+          <span data-hero-caption>{heroes[0].caption}</span>
+          <span>{Astro.site?.host}</span>
+        </div>
+      </section>
+    )
+  }
+  {
+    /*
+      Picks a hero at random on every page load — like a rotating desktop
+      wallpaper. Runs inline, right after the <img>, so the choice is made
+      before the browser paints anything. Never repeats the previous pick
+      (remembered per tab) so a refresh always visibly changes the picture.
+    */
+  }
+  <script is:inline define:vars={{ heroes }}>
+    const image = document.querySelector('[data-hero-image]');
+    const caption = document.querySelector('[data-hero-caption]');
+    const KEY = 'hero-index';
+
+    let last = -1;
+    try {
+      const stored = sessionStorage.getItem(KEY);
+      if (stored !== null) last = Number(stored);
+    } catch {
+      /* storage unavailable — plain random is fine */
+    }
+
+    let pick = Math.floor(Math.random() * heroes.length);
+    if (heroes.length > 1 && last >= 0 && last < heroes.length) {
+      // choose among the others only
+      pick = Math.floor(Math.random() * (heroes.length - 1));
+      if (pick >= last) pick += 1;
+    }
+
+    try {
+      sessionStorage.setItem(KEY, String(pick));
+    } catch {
+      /* ignore */
+    }
+
+    const hero = heroes[pick];
+    if (image && hero) {
+      if (hero.lqip) image.style.backgroundImage = `url(${hero.lqip})`;
+      image.alt = hero.alt;
+      image.srcset = hero.srcset;
+      image.src = hero.src;
+      image.hidden = false;
+    }
+    if (caption) caption.textContent = hero?.caption ?? '';
+  </script>
+
+  {
+    settings?.statement && (
+      <div class="statement reveal">
+        <p>{settings.statement}</p>
+      </div>
+    )
+  }
+
+  {
+    featured.length > 0 && (
+      <section class="featured">
+        <div class="label featured__kicker">Selected albums</div>
+        <div class="featured__grid">
+          {featured.map((card) => (
+            <AlbumCard
+              href={card.href}
+              title={card.title}
+              sub={card.sub}
+              image={card.image}
+              ratio={4 / 5}
+              sizes="(min-width: 1000px) 30vw, (min-width: 660px) 45vw, 92vw"
+            />
+          ))}
+        </div>
+      </section>
+    )
+  }
+</Base>
+
+<script>
+  // Mouse parallax on the hero. `translate` and the `scale` used by the drift
+  // keyframes are separate properties, so they don't fight each other.
+  const hero = document.querySelector<HTMLElement>('[data-hero]');
+  const image = document.querySelector<HTMLElement>('[data-hero-image]');
+
+  if (
+    hero &&
+    image &&
+    matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches
+  ) {
+    hero.addEventListener('mousemove', (event) => {
+      const rect = hero.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - 0.5;
+      const y = (event.clientY - rect.top) / rect.height - 0.5;
+      image.style.translate = `${x * -16}px ${y * -10}px`;
+    });
+    hero.addEventListener('mouseleave', () => {
+      image.style.translate = '0px 0px';
+    });
+  }
+</script>
+
+<style>
+  .hero {
+    padding: 80px var(--gutter) 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hero__frame {
+    width: min(1060px, 100%);
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  /* global.css sets img { display: block }, which would beat the UA's [hidden] rule */
+  .hero__frame img[hidden] {
+    display: none;
+  }
+
+  .hero__frame img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    background-size: cover;
+    scale: 1.08;
+    animation: drift 26s ease-in-out infinite alternate;
+    transition: translate 1.2s var(--ease-out);
+  }
+
+  .hero__caption {
+    width: min(1060px, 100%);
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 2px 0;
+    font-size: 9.5px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--text-mute);
+  }
+
+  .statement {
+    max-width: 820px;
+    margin: 120px auto 0;
+    padding: 0 var(--gutter);
+    text-align: center;
+  }
+
+  .statement p {
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-size: clamp(24px, 3.2vw, 40px);
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    text-wrap: pretty;
+  }
+
+  .featured {
+    max-width: 1500px;
+    margin: 130px auto 0;
+    padding: 0 var(--gutter);
+  }
+
+  /* First block on the page (no hero yet) starts where other pages do. */
+  .page > .statement:first-child,
+  .page > .featured:first-child {
+    margin-top: 80px;
+  }
+
+  .featured__kicker {
+    letter-spacing: 0.3em;
+    margin-bottom: 26px;
+  }
+
+  .featured__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 30px;
+  }
+
+  @media (max-width: 900px) {
+    .hero {
+      padding-top: 40px;
+    }
+
+    .statement {
+      margin-top: 72px;
+    }
+
+    .featured {
+      margin-top: 80px;
+    }
+  }
+</style>

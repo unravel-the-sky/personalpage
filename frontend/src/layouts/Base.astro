@@ -1,0 +1,64 @@
+---
+import '../styles/global.css';
+import Grain from '../components/Grain.astro';
+import Sidebar from '../components/Sidebar.astro';
+import Footer from '../components/Footer.astro';
+import { getSiteData } from '../lib/site';
+import { urlFor } from '../lib/sanity';
+
+type Props = {
+  /** Page title; the site name is appended automatically. */
+  title?: string;
+  description?: string;
+  /** Absolute URL for the social share image. Defaults to the hero. */
+  image?: string;
+};
+
+const { title, description, image } = Astro.props;
+const { settings, nav, site } = await getSiteData();
+
+const fullTitle = title ? `${title} — ${site.title}` : `${site.title} — ${site.tagline}`;
+const metaDescription = description ?? settings?.statement;
+const firstHero = settings?.heroImages?.[0];
+const ogImage =
+  image ??
+  (firstHero
+    ? urlFor(firstHero).width(1200).height(630).fit('crop').auto('format').url()
+    : undefined);
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    {metaDescription && <meta name="description" content={metaDescription} />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={fullTitle} />
+    {metaDescription && <meta property="og:description" content={metaDescription} />}
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <meta name="generator" content={Astro.generator} />
+  </head>
+  <body>
+    <Grain />
+    <Sidebar nav={nav} site={site} currentPath={Astro.url.pathname} />
+    <div class="shell">
+      <main class="page">
+        <slot />
+      </main>
+      <Footer site={site} />
+    </div>
+  </body>
+</html>

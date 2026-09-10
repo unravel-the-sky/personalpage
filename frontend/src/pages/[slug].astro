@@ -1,0 +1,65 @@
+---
+// ROUTE: /[slug]   — serves two kinds of page from one dynamic segment:
+//   /concerts                 a category: its albums as a masonry grid
+//   /freedom-is-a-landscape   a standalone album (one with no category)
+//
+// Both live at the top level, and Astro can't have two files matching the
+// same pattern, so getStaticPaths() decides which is which and passes the
+// answer along as a prop.
+import { sanityClient } from 'sanity:client';
+import Base from '../layouts/Base.astro';
+import CategoryView from '../components/CategoryView.astro';
+import AlbumView from '../components/AlbumView.astro';
+import {
+  CATEGORY_QUERY,
+  SLUG_PATHS_QUERY,
+  STANDALONE_ALBUM_QUERY,
+  type Album,
+  type CategoryWithAlbums,
+} from '../lib/sanity';
+
+type Kind = 'category' | 'album';
+
+export async function getStaticPaths() {
+  const { categories, albums } = await sanityClient.fetch<{
+    categories: { slug: string }[];
+    albums: { slug: string }[];
+  }>(SLUG_PATHS_QUERY);
+
+  // If a category and a standalone album share a slug, the category wins.
+  const taken = new Set(categories.map((c) => c.slug));
+
+  return [
+    ...categories.map((c) => ({ params: { slug: c.slug }, props: { kind: 'category' as Kind } })),
+    ...albums
+      .filter((a) => !taken.has(a.slug))
+      .map((a) => ({ params: { slug: a.slug }, props: { kind: 'album' as Kind } })),
+  ];
+}
+
+const { slug } = Astro.params;
+const { kind } = Astro.props as { kind: Kind };
+
+const category =
+  kind === 'category'
+    ? await sanityClient.fetch<CategoryWithAlbums | null>(CATEGORY_QUERY, { slug })
+    : null;
+const album =
+  kind === 'album'
+    ? await sanityClient.fetch<Album | null>(STANDALONE_ALBUM_QUERY, { slug })
+    : null;
+
+const title = category?.title ?? album?.title ?? 'Not found';
+---
+
+<Base title={title} description={category?.description}>
+  {category && <CategoryView category={category} />}
+  {album && <AlbumView album={album} backHref="/" backLabel="Home" />}
+  {
+    !category && !album && (
+      <section class="section">
+        <h1 class="page-title">Not found</h1>
+      </section>
+    )
+  }
+</Base>

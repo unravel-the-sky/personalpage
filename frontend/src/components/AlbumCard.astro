@@ -1,0 +1,112 @@
+---
+// A cover image with a title/subtitle row underneath. Used both for the
+// featured covers on the home page (fixed 4/5 crop) and the album masonry on
+// a category page (natural ratio, so heights vary).
+import {
+  displaySize,
+  responsiveImage,
+  type SanityImage,
+  type SanityImageWithMeta,
+} from '../lib/sanity';
+
+type Props = {
+  href: string;
+  title: string;
+  sub?: string;
+  image?: SanityImage | SanityImageWithMeta;
+  /** Force a width/height ratio (cropped around the hotspot). */
+  ratio?: number;
+  /** `sizes` attribute for the responsive image. */
+  sizes?: string;
+  eager?: boolean;
+};
+
+const {
+  href,
+  title,
+  sub,
+  image,
+  ratio,
+  sizes = '(min-width: 1000px) 30vw, (min-width: 660px) 45vw, 92vw',
+  eager = false,
+} = Astro.props;
+
+const hasMeta = (img: SanityImage | SanityImageWithMeta): img is SanityImageWithMeta =>
+  'metadata' in img.asset;
+
+let picture:
+  | { src: string; srcset: string; width: number; height: number; lqip?: string }
+  | undefined;
+
+if (image) {
+  const { src, srcset } = responsiveImage(image, { widths: [480, 800, 1200], ratio });
+  if (ratio) {
+    picture = { src, srcset, width: 1200, height: Math.round(1200 / ratio) };
+  } else if (hasMeta(image)) {
+    picture = { src, srcset, ...displaySize(image), lqip: image.asset.metadata.lqip };
+  } else {
+    picture = { src, srcset, width: 4, height: 5 };
+  }
+}
+---
+
+<a class="card reveal" href={href}>
+  <div class="card__media zoom">
+    {
+      picture ? (
+        <img
+          src={picture.src}
+          srcset={picture.srcset}
+          sizes={sizes}
+          alt={image?.alt ?? title}
+          width={picture.width}
+          height={picture.height}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+          style={picture.lqip ? `background-image:url(${picture.lqip})` : undefined}
+        />
+      ) : (
+        <div class="card__placeholder" style={`aspect-ratio:${ratio ?? 4 / 5}`} />
+      )
+    }
+  </div>
+  <div class="card__meta micro">
+    <span class="card__title">{title}</span>
+    {sub && <span class="card__sub">{sub}</span>}
+  </div>
+</a>
+
+<style>
+  .card {
+    display: block;
+    color: var(--text);
+  }
+
+  .card__media img {
+    width: 100%;
+    height: auto;
+    background-size: cover;
+  }
+
+  .card__placeholder {
+    width: 100%;
+    background: var(--surface);
+  }
+
+  .card__meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+  }
+
+  .card__title {
+    color: var(--text);
+  }
+
+  .card__sub {
+    color: var(--text-mute);
+    text-align: right;
+    flex-shrink: 0;
+  }
+</style>

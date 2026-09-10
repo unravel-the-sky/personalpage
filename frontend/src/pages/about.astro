@@ -1,0 +1,133 @@
+---
+// ROUTE: /about
+import { PortableText } from 'astro-portabletext';
+import Base from '../layouts/Base.astro';
+import { getSiteData, DEFAULTS } from '../lib/site';
+import { responsiveImage } from '../lib/sanity';
+
+const { settings, site } = await getSiteData();
+
+const heading = settings?.aboutHeading || DEFAULTS.aboutHeading;
+const portrait = settings?.portrait
+  ? responsiveImage(settings.portrait, { widths: [480, 800, 1200], ratio: 3 / 4 })
+  : undefined;
+---
+
+<Base title="About">
+  <section class="section section--narrow">
+    <div class="about">
+      <div class="about__aside">
+        {
+          portrait ? (
+            <img
+              class="about__portrait"
+              src={portrait.src}
+              srcset={portrait.srcset}
+              sizes="(min-width: 760px) 40vw, 92vw"
+              alt={settings?.portrait?.alt ?? site.title}
+              width="1200"
+              height="1600"
+              decoding="async"
+            />
+          ) : (
+            <div class="about__portrait about__portrait--empty">
+              <span>[ portrait photo ]</span>
+            </div>
+          )
+        }
+
+        <div class="about__contact">
+          {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
+          {settings?.phone && <span>{settings.phone}</span>}
+          {site.location && <span>{site.location}</span>}
+        </div>
+
+        <div class="about__social micro">
+          {
+            site.github && (
+              <a href={site.github} target="_blank" rel="noopener">
+                GitHub ↗
+              </a>
+            )
+          }
+          {
+            site.instagram && (
+              <a href={site.instagram} target="_blank" rel="noopener">
+                Instagram ↗
+              </a>
+            )
+          }
+          {
+            site.linkedin && (
+              <a href={site.linkedin} target="_blank" rel="noopener">
+                LinkedIn ↗
+              </a>
+            )
+          }
+        </div>
+      </div>
+
+      <div>
+        <div class="kicker">About</div>
+        <h1 class="page-title page-title--compact about__title">{heading}</h1>
+        <div class="prose">
+          {
+            settings?.aboutBody?.length ? (
+              <PortableText value={settings.aboutBody} />
+            ) : (
+              <p>Write your bio in the Studio under Site settings → About.</p>
+            )
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .about {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 64px;
+    align-items: start;
+  }
+
+  .about__portrait {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+  }
+
+  .about__portrait--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: repeating-linear-gradient(45deg, #141416 0 14px, #101013 14px 28px);
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: #5d5a55;
+  }
+
+  .about__contact {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 28px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+
+  .about__social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    margin-top: 22px;
+  }
+
+  .about__title {
+    margin: 10px 0 28px;
+  }
+</style>

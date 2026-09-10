@@ -1,0 +1,272 @@
+---
+// Masonry of an album's photographs + the lightbox that opens when one is
+// clicked. The lightbox is a native <dialog>, which gives us Esc-to-close,
+// focus trapping and a backdrop for free.
+import { displaySize, responsiveImage, type SanityImageWithMeta } from '../lib/sanity';
+
+type Props = {
+  images: SanityImageWithMeta[];
+  /** Fallback alt text when a picture has none. */
+  fallbackAlt: string;
+};
+
+const { images, fallbackAlt } = Astro.props;
+
+const photos = images.map((image, index) => {
+  const { src, srcset } = responsiveImage(image, { widths: [480, 800, 1200] });
+  return {
+    key: image._key ?? String(index),
+    src,
+    srcset,
+    full: responsiveImage(image, { widths: [1400, 2000] }).src,
+    ...displaySize(image),
+    lqip: image.asset.metadata.lqip,
+    alt: image.alt ?? fallbackAlt,
+    caption: image.caption,
+  };
+});
+---
+
+<div class="masonry masonry--photos" data-photo-grid>
+  {
+    photos.map((photo, index) => (
+      <figure class="photo reveal">
+        <button
+          type="button"
+          class="photo__button zoom"
+          data-index={index}
+          data-full={photo.full}
+          data-alt={photo.alt}
+          data-caption={photo.caption}
+          data-width={photo.width}
+          data-height={photo.height}
+          aria-label={`Open photograph ${index + 1} of ${photos.length}`}
+        >
+          <img
+            src={photo.src}
+            srcset={photo.srcset}
+            sizes="(min-width: 1000px) 30vw, (min-width: 660px) 45vw, 92vw"
+            alt={photo.alt}
+            width={photo.width}
+            height={photo.height}
+            loading={index < 6 ? 'eager' : 'lazy'}
+            decoding="async"
+            style={photo.lqip ? `background-image:url(${photo.lqip})` : undefined}
+          />
+        </button>
+      </figure>
+    ))
+  }
+</div>
+
+<dialog class="lightbox" data-lightbox>
+  <figure class="lightbox__figure">
+    <img class="lightbox__image" alt="" data-lightbox-image />
+    <figcaption class="label" data-lightbox-caption hidden></figcaption>
+  </figure>
+  <div class="lightbox__controls micro">
+    <button type="button" data-lightbox-step="-1">← Prev</button>
+    <span class="lightbox__counter">
+      <span data-lightbox-number>1</span> / {photos.length}
+    </span>
+    <button type="button" data-lightbox-step="1">Next →</button>
+  </div>
+  <button type="button" class="lightbox__close" aria-label="Close" data-lightbox-close>✕</button>
+</dialog>
+
+<script>
+  const grid = document.querySelector<HTMLElement>('[data-photo-grid]');
+  const dialog = document.querySelector<HTMLDialogElement>('[data-lightbox]');
+
+  if (grid && dialog) {
+    const thumbs = Array.from(grid.querySelectorAll<HTMLButtonElement>('.photo__button'));
+    const image = dialog.querySelector<HTMLImageElement>('[data-lightbox-image]')!;
+    const caption = dialog.querySelector<HTMLElement>('[data-lightbox-caption]')!;
+    const number = dialog.querySelector<HTMLElement>('[data-lightbox-number]')!;
+
+    let current = -1;
+
+    const wrap = (i: number) => (i + thumbs.length) % thumbs.length;
+
+    // Warm the cache for the neighbours so prev/next feel instant.
+    const preload = (i: number) => {
+      const full = thumbs[wrap(i)]?.dataset.full;
+      if (full) new Image().src = full;
+    };
+
+    const show = (i: number) => {
+      current = wrap(i);
+      const { full = '', alt = '', caption: text, width, height } = thumbs[current].dataset;
+
+      image.classList.add('is-loading');
+      image.style.aspectRatio = width && height ? `${width} / ${height}` : '';
+      image.alt = alt;
+      image.src = full;
+      caption.textContent = text ?? '';
+      caption.hidden = !text;
+      number.textContent = String(current + 1);
+
+      preload(current + 1);
+      preload(current - 1);
+    };
+
+    image.addEventListener('load', () => image.classList.remove('is-loading'));
+
+    thumbs.forEach((thumb) => {
+      thumb.addEventListener('click', () => {
+        show(Number(thumb.dataset.index));
+        dialog.showModal();
+      });
+    });
+
+    dialog.querySelectorAll<HTMLButtonElement>('[data-lightbox-step]').forEach((button) => {
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        show(current + Number(button.dataset.lightboxStep));
+      });
+    });
+
+    dialog.querySelector('[data-lightbox-close]')?.addEventListener('click', () => dialog.close());
+
+    // Clicking the dark area (the dialog itself, not its children) closes.
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+
+    // Esc is handled natively by <dialog>.
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight') show(current + 1);
+      else if (event.key === 'ArrowLeft') show(current - 1);
+    });
+
+    // Swipe on touch devices.
+    let startX = 0;
+    dialog.addEventListener('pointerdown', (event) => (startX = event.clientX));
+    dialog.addEventListener('pointerup', (event) => {
+      const dx = event.clientX - startX;
+      if (Math.abs(dx) > 40) show(current + (dx < 0 ? 1 : -1));
+    });
+
+    dialog.addEventListener('close', () => {
+      // Return focus to the photo that was open.
+      thumbs[current]?.focus({ preventScroll: true });
+    });
+  }
+</script>
+
+<style>
+  .photo__button {
+    display: block;
+    width: 100%;
+    cursor: zoom-in;
+  }
+
+  .photo__button img {
+    width: 100%;
+    height: auto;
+    background-size: cover;
+    transition:
+      transform 0.9s var(--ease-out),
+      opacity 0.4s;
+  }
+
+  .photo__button:hover img {
+    transform: scale(1.04);
+    opacity: 0.92;
+  }
+
+  .photo__button:focus-visible {
+    outline: 1px solid var(--ac);
+    outline-offset: 3px;
+  }
+
+  /* Lightbox ------------------------------------------------------- */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: rgba(8, 8, 9, 0.97);
+    color: var(--text);
+    cursor: zoom-out;
+  }
+
+  .lightbox[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    animation: pageFade 0.35s ease both;
+  }
+
+  .lightbox::backdrop {
+    background: transparent;
+  }
+
+  .lightbox__figure {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    cursor: default;
+  }
+
+  .lightbox__image {
+    max-width: 88vw;
+    max-height: 76vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    transition: opacity 0.3s;
+  }
+
+  .lightbox__image.is-loading {
+    opacity: 0;
+  }
+
+  .lightbox__controls {
+    display: flex;
+    align-items: center;
+    gap: 34px;
+    letter-spacing: 0.24em;
+    color: var(--text-faint);
+  }
+
+  .lightbox__controls button {
+    padding: 6px;
+    color: var(--text-faint);
+    transition: color 0.3s;
+  }
+
+  .lightbox__controls button:hover {
+    color: var(--text);
+  }
+
+  .lightbox__counter {
+    color: var(--text);
+  }
+
+  .lightbox__close {
+    position: absolute;
+    top: 26px;
+    right: var(--gutter);
+    font-size: 18px;
+    color: var(--text-faint);
+    transition: color 0.3s;
+  }
+
+  .lightbox__close:hover {
+    color: var(--text);
+  }
+
+  /* Lock page scroll while the lightbox is open. */
+  :global(body:has(.lightbox[open])) {
+    overflow: hidden;
+  }
+</style>

@@ -1,0 +1,42 @@
+---
+// The album page body. Shared by /[category]/[album] and standalone albums
+// at /[album], which only differ in where the back link goes.
+import PhotoGrid from './PhotoGrid.astro';
+import { albumYear, type Album } from '../lib/sanity';
+
+type Props = {
+  album: Album;
+  backHref: string;
+  backLabel: string;
+};
+
+const { album, backHref, backLabel } = Astro.props;
+const images = album.images ?? [];
+const year = albumYear(album);
+---
+
+<section class="section">
+  <a class="back micro" href={backHref}>← {backLabel}</a>
+  <h1 class="page-title album__title">{album.title}</h1>
+  <div class="label album__meta">
+    {images.length} photographs{year && ` — ${year}`}
+  </div>
+
+  {
+    images.length > 0 ? (
+      <PhotoGrid images={images} fallbackAlt={album.title} />
+    ) : (
+      <p class="prose">No photographs in this album yet.</p>
+    )
+  }
+</section>
+
+<style>
+  .album__title {
+    margin: 18px 0 8px;
+  }
+
+  .album__meta {
+    margin-bottom: 48px;
+  }
+</style>
