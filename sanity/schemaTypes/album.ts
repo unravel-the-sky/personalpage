@@ -40,6 +40,13 @@ export const album = defineType({
       description:
         'Optional override for the displayed year, e.g. "2019 — 2024". Defaults to the year of the date.',
     }),
+    defineField({
+      name: 'description',
+      type: 'text',
+      rows: 5,
+      description:
+        'Optional. A few sentences about the intention behind this album, shown above the pictures. Separate paragraphs with a blank line.',
+    }),
     defineField({name: 'coverImage', type: 'image', options: {hotspot: true}}),
     defineField({
       name: 'images',

@@ -13,6 +13,11 @@ type Props = {
 const { album, backHref, backLabel } = Astro.props;
 const images = album.images ?? [];
 const year = albumYear(album);
+// `description` is a plain-text field; a blank line starts a new paragraph.
+const paragraphs = (album.description ?? '')
+  .split(/\n\s*\n/)
+  .map((p) => p.trim())
+  .filter(Boolean);
 ---
 
 <section class="section">
@@ -21,6 +26,16 @@ const year = albumYear(album);
   <div class="label album__meta">
     {images.length} photographs{year && ` — ${year}`}
   </div>
+
+  {
+    paragraphs.length > 0 && (
+      <div class="prose album__description">
+        {paragraphs.map((text) => (
+          <p>{text}</p>
+        ))}
+      </div>
+    )
+  }
 
   {
     images.length > 0 ? (
@@ -38,5 +53,10 @@ const year = albumYear(album);
 
   .album__meta {
     margin-bottom: 48px;
+  }
+
+  .album__description {
+    max-width: 640px;
+    margin: -24px 0 56px;
   }
 </style>

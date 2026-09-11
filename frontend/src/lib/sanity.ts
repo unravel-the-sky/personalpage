@@ -164,6 +164,8 @@ export type Album = {
   slug: string;
   date?: string;
   yearLabel?: string;
+  /** Plain text; paragraphs separated by blank lines. */
+  description?: string;
   images: SanityImageWithMeta[];
   category?: { title: string; slug: string };
 };
@@ -321,6 +323,7 @@ export const ALBUM_QUERY = groq`
     "slug": slug.current,
     date,
     yearLabel,
+    description,
     images[] { ${IMAGE_META} },
     category->{ title, "slug": slug.current }
   }
@@ -334,6 +337,7 @@ export const STANDALONE_ALBUM_QUERY = groq`
     "slug": slug.current,
     date,
     yearLabel,
+    description,
     images[] { ${IMAGE_META} }
   }
 `;
