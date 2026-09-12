@@ -121,7 +121,7 @@ button {
 .section {
   max-width: 1500px;
   margin: 0 auto;
-  padding: 80px var(--gutter) 0;
+  padding: 40px var(--gutter) 0;
 }
 
 .section--narrow {

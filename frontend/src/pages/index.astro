@@ -53,7 +53,7 @@ const featured: Card[] = settings?.featured?.length
   {
     heroes.length > 0 && (
       <section class="hero" data-hero>
-        <div class="hero__frame">
+        <div class="hero__frame" id="hero-container">
           {/* `src` is filled in by the inline script below, so only the chosen image is downloaded. */}
           <img
             data-hero-image
@@ -96,6 +96,9 @@ const featured: Card[] = settings?.featured?.length
     const caption = document.querySelector('[data-hero-caption]');
     const KEY = 'hero-index';
 
+    const container = document.getElementById('hero-container');
+    container.addEventListener('click', () => show(pickIndex()))
+
     let last = -1;
     try {
       const stored = sessionStorage.getItem(KEY);
@@ -104,28 +107,39 @@ const featured: Card[] = settings?.featured?.length
       /* storage unavailable — plain random is fine */
     }
 
-    let pick = Math.floor(Math.random() * heroes.length);
-    if (heroes.length > 1 && last >= 0 && last < heroes.length) {
-      // choose among the others only
-      pick = Math.floor(Math.random() * (heroes.length - 1));
-      if (pick >= last) pick += 1;
+    
+
+    const pickIndex = () => {
+      let pick = Math.floor(Math.random() * heroes.length);
+      if (heroes.length > 1 && last >= 0 && last < heroes.length) {
+        // choose among the others only
+        pick = Math.floor(Math.random() * (heroes.length - 1));
+        if (pick >= last) pick += 1;
+      }
+      return pick;
+    }
+    
+    const show = (index) => {
+      const hero = heroes[pickIndex()];
+      if (image && hero) {
+        if (hero.lqip) image.style.backgroundImage = `url(${hero.lqip})`;
+        image.alt = hero.alt;
+        image.srcset = hero.srcset;
+        image.src = hero.src;
+        image.hidden = false;
+      }
+
+      if (caption) caption.textContent = hero?.caption ?? '';
+
+      try {
+        sessionStorage.setItem(KEY, String(pickIndex()));
+      } catch {
+        /* ignore */
+      }
     }
 
-    try {
-      sessionStorage.setItem(KEY, String(pick));
-    } catch {
-      /* ignore */
-    }
+    show(pickIndex());
 
-    const hero = heroes[pick];
-    if (image && hero) {
-      if (hero.lqip) image.style.backgroundImage = `url(${hero.lqip})`;
-      image.alt = hero.alt;
-      image.srcset = hero.srcset;
-      image.src = hero.src;
-      image.hidden = false;
-    }
-    if (caption) caption.textContent = hero?.caption ?? '';
   </script>
 
   {
@@ -139,7 +153,7 @@ const featured: Card[] = settings?.featured?.length
   {
     featured.length > 0 && (
       <section class="featured">
-        <div class="label featured__kicker">Selected albums</div>
+        <div class="label featured__kicker">latest albums</div>
         <div class="featured__grid">
           {featured.map((card) => (
             <AlbumCard
@@ -189,9 +203,10 @@ const featured: Card[] = settings?.featured?.length
   }
 
   .hero__frame {
-    width: min(1060px, 100%);
+    width: min(870px,100%);
     overflow: hidden;
     background: var(--surface);
+    cursor: pointer;
   }
 
   /* global.css sets img { display: block }, which would beat the UA's [hidden] rule */
@@ -211,7 +226,7 @@ const featured: Card[] = settings?.featured?.length
   }
 
   .hero__caption {
-    width: min(1060px, 100%);
+    width: min(870px,100%);
     display: flex;
     justify-content: space-between;
     gap: 16px;
@@ -224,7 +239,7 @@ const featured: Card[] = settings?.featured?.length
 
   .statement {
     max-width: 820px;
-    margin: 120px auto 0;
+    margin: 60px auto 0;
     padding: 0 var(--gutter);
     text-align: center;
   }
@@ -232,7 +247,7 @@ const featured: Card[] = settings?.featured?.length
   .statement p {
     font-family: var(--font-display);
     font-weight: 300;
-    font-size: clamp(24px, 3.2vw, 40px);
+    font-size: 2rem;
     line-height: 1.4;
     letter-spacing: 0.02em;
     color: var(--text);
