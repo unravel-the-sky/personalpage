@@ -154,6 +154,18 @@ const photos = images.map((image, index) => {
   }
 </script>
 
+<script>
+  const observer = new ResizeObserver((entries) => {
+    for (const {target} of entries) {
+      const el = target as HTMLElement;
+      const height = el.getBoundingClientRect().height + parseFloat(getComputedStyle(el).marginBottom);
+      el.style.gridRowEnd = `span ${Math.ceil(height)}`
+    }
+  })
+
+  document.querySelectorAll<HTMLElement>('.masonry > *').forEach((el)=>observer.observe(el))
+</script>
+
 <style>
   .photo__button {
     display: block;
