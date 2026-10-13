@@ -3,12 +3,26 @@
 import { sanityClient } from 'sanity:client';
 import Base from '../layouts/Base.astro';
 import { getSiteData, DEFAULTS } from '../lib/site';
-import { DEV_PROJECTS_QUERY, type DevProject } from '../lib/sanity';
+import { CV_QUERY, DEV_PROJECTS_QUERY, type Cv, type DevProject } from '../lib/sanity';
 
 const { settings, site } = await getSiteData();
-const projects = await sanityClient.fetch<DevProject[]>(DEV_PROJECTS_QUERY);
+const [projects, cv] = await Promise.all([
+  sanityClient.fetch<DevProject[]>(DEV_PROJECTS_QUERY),
+  sanityClient.fetch<Cv | null>(CV_QUERY),
+]);
 
 const heading = settings?.devHeading || DEFAULTS.devHeading;
+
+// "Mar 2023". UTC so a date like 2023-03-01 never slips into February.
+const month = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dateRange = (start: string, end?: string) =>
+  `${month.format(new Date(start))} — ${end ? month.format(new Date(end)) : 'present'}`;
+
+const experience = cv?.experience ?? [];
+const skills = cv?.skills ?? [];
+const education = cv?.education ?? [];
+const languages = cv?.languages ?? [];
+const certifications = cv?.certifications ?? [];
 ---
 
 <Base title="Development" description={settings?.devIntro}>
@@ -17,25 +31,153 @@ const heading = settings?.devHeading || DEFAULTS.devHeading;
     <h1 class="page-title page-title--compact dev__title">{heading}</h1>
     {settings?.devIntro && <p class="prose dev__intro">{settings.devIntro}</p>}
 
-    <div class="dev__rows">
+    <div class="dev__links">
+      {cv?.location && <span>{cv.location}</span>}
+      {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
       {
-        projects.map((project) => (
-          <div class="dev__row reveal">
-            <span class="dev__name">
-              {project.url ? (
-                <a href={project.url} target="_blank" rel="noopener">
-                  {project.name}
-                </a>
-              ) : (
-                project.name
-              )}
-            </span>
-            <span class="dev__desc">{project.description}</span>
-            <span class="dev__stack">{project.stack}</span>
-          </div>
-        ))
+        site.linkedin && (
+          <a href={site.linkedin} target="_blank" rel="noopener">
+            LinkedIn ↗
+          </a>
+        )
+      }
+      {
+        site.github && (
+          <a href={site.github} target="_blank" rel="noopener">
+            GitHub ↗
+          </a>
+        )
+      }
+      {
+        cv?.pdfUrl && (
+          <a class="dev__cv-link" href={`${cv.pdfUrl}?dl=`} target="_blank" rel="noopener">
+            Download CV ↓
+          </a>
+        )
       }
     </div>
+
+    {
+      experience.length > 0 && (
+        <>
+          <h2 class="dev__label">Experience</h2>
+          <div class="cv__list">
+            {experience.map((job) => (
+              <div class="cv__row cv__row--job reveal">
+                <div class="cv__dates">{dateRange(job.startDate, job.endDate)}</div>
+                <div class="cv__body">
+                  <h3 class="cv__role">{job.role}</h3>
+                  {job.organisation && <div class="cv__org">{job.organisation}</div>}
+                  {job.note && <p class="cv__note">{job.note}</p>}
+                  {job.highlights?.length ? (
+                    <ul class="cv__points">
+                      {job.highlights.map((point) => (
+                        <li>{point}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+            {cv?.earlier?.text && (
+              <div class="cv__row cv__row--earlier">
+                <div class="cv__dates">{cv.earlier.dates}</div>
+                <p class="cv__note">{cv.earlier.text}</p>
+              </div>
+            )}
+          </div>
+        </>
+      )
+    }
+
+    {
+      skills.length > 0 && (
+        <>
+          <h2 class="dev__label dev__label--spaced">Skills</h2>
+          <div class="cv__list">
+            {skills.map((group) => (
+              <div class="cv__row cv__row--skill">
+                <span class="cv__dates">{group.area}</span>
+                <span class="cv__skill-items">{group.items}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )
+    }
+
+    {
+      (education.length > 0 || languages.length > 0 || certifications.length > 0) && (
+        <div class="cv__split">
+          {education.length > 0 && (
+            <div>
+              <h2 class="dev__label">Education</h2>
+              <div class="cv__edu">
+                {education.map((degree) => (
+                  <div class="cv__edu-item">
+                    {degree.dates && <div class="cv__dates">{degree.dates}</div>}
+                    <h3 class="cv__edu-title">{degree.title}</h3>
+                    {degree.description && <p class="cv__edu-desc">{degree.description}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {(languages.length > 0 || certifications.length > 0) && (
+            <div>
+              {languages.length > 0 && (
+                <>
+                  <h2 class="dev__label">Languages</h2>
+                  <div class="cv__langs">
+                    {languages.map((lang) => (
+                      <div class="cv__lang">
+                        <span class="cv__lang-name">{lang.name}</span>
+                        <span class="cv__dates">{lang.level}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              {certifications.length > 0 && (
+                <div class="cv__cert">
+                  <div class="cv__dates">
+                    {certifications.length > 1 ? 'Certifications' : 'Certification'}
+                  </div>
+                  {certifications.map((cert) => (
+                    <div class="cv__cert-name">{cert}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    {
+      projects.length > 0 && (
+        <>
+          <h2 class="dev__label dev__label--spaced">Projects</h2>
+          <div class="dev__rows">
+            {projects.map((project) => (
+              <div class="dev__row reveal">
+                <span class="dev__name">
+                  {project.url ? (
+                    <a href={project.url} target="_blank" rel="noopener">
+                      {project.name}
+                    </a>
+                  ) : (
+                    project.name
+                  )}
+                </span>
+                <span class="dev__desc">{project.description}</span>
+                <span class="dev__stack">{project.stack}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )
+    }
 
     <div class="dev__actions micro">
       {
@@ -62,13 +204,212 @@ const heading = settings?.devHeading || DEFAULTS.devHeading;
   }
 
   .dev__intro {
-    max-width: 640px;
-    margin-bottom: 56px;
+    max-width: 680px;
+    margin-bottom: 18px;
   }
 
+  /* Location, email, profiles, CV download */
+  .dev__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 26px;
+    margin-bottom: 56px;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-mute);
+  }
+
+  .dev__links a {
+    color: var(--text-mute);
+  }
+
+  .dev__links a:hover,
+  .dev__links .dev__cv-link {
+    color: var(--ac);
+  }
+
+  .dev__links .dev__cv-link:hover {
+    color: var(--text);
+  }
+
+  .dev__label {
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--text-mute);
+  }
+
+  .dev__label--spaced {
+    margin-top: 80px;
+  }
+
+  /* ---- CV ---- */
+  .cv__list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 22px;
+  }
+
+  .cv__row {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 10px 40px;
+    border-top: 1px solid var(--hairline-2);
+  }
+
+  .cv__row--job {
+    padding: 28px 0;
+  }
+
+  .cv__row--earlier {
+    padding: 22px 0;
+  }
+
+  .cv__row--skill {
+    gap: 6px 40px;
+    padding: 16px 0;
+  }
+
+  /* Small caps column: dates, skill areas, language levels */
+  .cv__dates {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    line-height: 1.9;
+    text-transform: uppercase;
+    color: var(--text-mute);
+  }
+
+  .cv__role {
+    font-size: 15px;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    color: var(--text);
+  }
+
+  .cv__org {
+    margin-top: 6px;
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ac);
+  }
+
+  .cv__note {
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--text-faint);
+    text-wrap: pretty;
+  }
+
+  .cv__row--earlier .cv__note {
+    margin-top: 0;
+    line-height: 1.7;
+  }
+
+  .cv__points {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cv__points li {
+    display: grid;
+    grid-template-columns: 14px 1fr;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-dim);
+    text-wrap: pretty;
+  }
+
+  .cv__points li::before {
+    content: '—';
+    color: var(--text-mute);
+  }
+
+  .cv__skill-items {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--text-dim);
+  }
+
+  .cv__split {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 40px 60px;
+    margin-top: 80px;
+  }
+
+  .cv__edu {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    margin-top: 22px;
+  }
+
+  .cv__edu-item {
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline-2);
+  }
+
+  .cv__edu-title {
+    margin-top: 8px;
+    font-size: 15px;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    color: var(--text);
+  }
+
+  .cv__edu-desc {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text-faint);
+    text-wrap: pretty;
+  }
+
+  .cv__langs {
+    display: flex;
+    flex-direction: column;
+    margin-top: 22px;
+  }
+
+  .cv__lang {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--hairline-2);
+  }
+
+  .cv__lang-name {
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .cv__cert {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline-2);
+  }
+
+  .cv__cert-name {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+
+  /* ---- Projects ---- */
   .dev__rows {
     display: flex;
     flex-direction: column;
+    margin-top: 22px;
   }
 
   .dev__row {
@@ -111,8 +452,14 @@ const heading = settings?.devHeading || DEFAULTS.devHeading;
   .dev__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 28px;
+    gap: 16px 28px;
     margin-top: 48px;
+  }
+
+  @media (max-width: 900px) {
+    .cv__row {
+      grid-template-columns: 1fr;
+    }
   }
 
   @media (max-width: 640px) {

@@ -25,7 +25,7 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg: #f6f3ee;
+  --bg: #e8e8e8;
   --surface: #ebe7df;
   --text: #1c1b19;
   --text-dim: #4a4744;

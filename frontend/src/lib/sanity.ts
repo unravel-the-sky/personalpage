@@ -178,6 +178,29 @@ export type DevProject = {
   url?: string;
 };
 
+export type CvJob = {
+  _key: string;
+  role: string;
+  organisation?: string;
+  startDate: string;
+  /** Empty means "present". */
+  endDate?: string;
+  note?: string;
+  highlights?: string[];
+};
+
+export type Cv = {
+  location?: string;
+  /** URL of the uploaded PDF. */
+  pdfUrl?: string;
+  experience?: CvJob[];
+  earlier?: { dates?: string; text?: string };
+  skills?: { _key: string; area: string; items?: string }[];
+  education?: { _key: string; title: string; dates?: string; description?: string }[];
+  certifications?: string[];
+  languages?: { _key: string; name: string; level?: string }[];
+};
+
 /** "2019 — 2024" if the editor set a label, otherwise the year of the date. */
 export function albumYear(album: { date?: string; yearLabel?: string }) {
   if (album.yearLabel) return album.yearLabel;
@@ -371,5 +394,19 @@ export const DEV_PROJECTS_QUERY = groq`
     description,
     stack,
     url
+  }
+`;
+
+/** The CV singleton shown on the Development page. Jobs newest first. */
+export const CV_QUERY = groq`
+  *[_id == "cv"][0] {
+    location,
+    "pdfUrl": pdf.asset->url,
+    "experience": experience[] | order(startDate desc),
+    earlier,
+    skills,
+    education,
+    certifications,
+    languages
   }
 `;
