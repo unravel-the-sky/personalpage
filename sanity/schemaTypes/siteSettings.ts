@@ -118,6 +118,13 @@ export const siteSettings = defineType({
       rows: 3,
       group: 'development',
     }),
+    defineField({
+      name: 'showDevelopment',
+      title: 'Show development page in the sidemenu',
+      type: 'boolean',
+      initialValue: true,
+      group: 'development'
+    }),
 
     // Contact
     defineField({name: 'email', type: 'string', group: 'contact'}),
