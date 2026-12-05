@@ -50,7 +50,7 @@ const STATIC_NAV: NavItem[] = [
   { kind: 'page', title: 'About', href: '/about' },
 ];
 
-function buildNav({ categories, albums }: NavData): NavItem[] {
+function buildNav({ categories, albums }: NavData, settings: SiteSettings | null): NavItem[] {
   const entries = [
     ...categories.map((c) => ({
       order: c.order,
@@ -73,7 +73,9 @@ function buildNav({ categories, albums }: NavData): NavItem[] {
   entries.sort(
     (a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.title.localeCompare(b.title),
   );
-  return [...entries.map((e) => e.item), ...STATIC_NAV];
+
+  const staticNav = STATIC_NAV.filter((item) => item.href !== '/development' || settings?.showDevelopment !== false )
+  return [...entries.map((e) => e.item), ...staticNav];
 }
 
 async function loadSiteData(): Promise<SiteData> {
@@ -84,7 +86,7 @@ async function loadSiteData(): Promise<SiteData> {
 
   return {
     settings,
-    nav: buildNav(navData),
+    nav: buildNav(navData, settings),
     site: {
       title: settings?.title || DEFAULTS.title,
       tagline: settings?.tagline || DEFAULTS.tagline,

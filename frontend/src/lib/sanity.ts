@@ -137,6 +137,7 @@ export type SiteSettings = {
   github?: string;
   instagram?: string;
   linkedin?: string;
+  showDevelopment?: boolean;
 };
 
 export type AlbumListItem = {
@@ -275,6 +276,7 @@ export const SETTINGS_QUERY = groq`
     portrait { ${IMAGE_META} },
     devHeading,
     devIntro,
+    showDevelopment,
     email,
     phone,
     github,
