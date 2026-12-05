@@ -233,7 +233,7 @@ const CATEGORY_COVER = /* groq */ `
   )
 `;
 
-const IMAGE_META = /* groq */ `
+const IMAGE_META = `
   _key,
   alt,
   caption,
@@ -341,7 +341,7 @@ export const CATEGORY_QUERY = groq`
 export const ALBUM_QUERY = groq`
   *[_type == "album"
     && slug.current == $album
-    && category->slug.current == $category
+    && category._ref in *[_type == "category" && slug.current == $category]._id
   ][0] {
     _id,
     title,
@@ -372,7 +372,7 @@ export const STANDALONE_ALBUM_QUERY = groq`
  * Returns exactly the shape Astro wants: an array of { params: {...} }.
  */
 export const ALBUM_PATHS_QUERY = groq`
-  *[_type == "album" && defined(slug.current) && defined(category->slug.current)] {
+  *[_type == "album" && defined(slug.current) && category._ref in *[_type == "category" && defined(slug.current)]._id] {
     "params": {
       "category": category->slug.current,
       "album": slug.current
